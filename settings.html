@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>الإعدادات - Postly Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="protected-page">
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">Postly Admin</div><div class="admin-mini"><span id="adminEmail"></span><small id="adminRole"></small></div>
+  <nav>
+    <a href="dashboard.html">الرئيسية</a>
+    <a href="users.html">المستخدمون</a>
+    <a href="wallets.html">المحفظة</a>
+    <a href="topup-requests.html">طلبات الرصيد</a>
+    <a href="transactions.html">الحركات المالية</a>
+    <a href="verification.html">التوثيق</a>
+    <a href="ads.html">الإعلانات</a>
+    <a href="posts.html">المنشورات</a>
+    <a href="comments.html">التعليقات</a>
+    <a href="reports.html">البلاغات</a>
+    <a href="global-chat.html">الدردشة العامة</a>
+    <a href="week-stars.html">نجوم الأسبوع</a>
+    <a href="support.html">الدعم</a>
+    <a href="settings.html">الإعدادات</a>
+  </nav>
+</aside>
+<main class="content">
+  <header class="topbar">
+    <h1>الإعدادات</h1>
+    <div class="topbar-actions">
+      <button class="btn btn-outline" id="refreshBtn">تحديث</button>
+      <button class="btn btn-primary" id="logoutBtn">تسجيل الخروج</button>
+    </div>
+  </header>
+<div class="admin-tool-buttons settings-tools-grid settings-standalone-grid">
+<button class="settings-launch-button admin-tool-button"  type="button" data-settings-modal="settingsAutoPopup1"><span class="admin-tool-icon">◎</span><span class="settings-button-text"><strong>مركز التحكم بالمستخدم</strong><small>البحث وإدارة حساب المستخدم</small></span></button>
+<div class="settings-popup hidden" id="settingsAutoPopup1"><div class="settings-popup-card"><div class="feature-head"><h2>مركز التحكم بالمستخدم</h2><button type="button" data-close-settings-modal>×</button></div><section class="card user-control-card user-control-card-popup">
+  <div class="user-control-heading">
+    <div>
+      <p>ابحث باليوزر أو الاسم للوصول إلى كل أدوات إدارة الحساب من مكان واحد.</p>
+    </div>
+    <span class="user-control-badge">إدارة مركزية</span>
+  </div>
+
+  <div class="user-search-wrap">
+    <input
+      class="input"
+      id="controlUserSearch"
+      placeholder="@username أو اسم المستخدم"
+      autocomplete="off"
+    >
+    <button class="btn btn-primary" id="controlUserSearchBtn" type="button">
+      بحث
+    </button>
+  </div>
+
+  <div class="user-search-results hidden" id="controlUserResults"></div>
+  <p class="status" id="controlUserStatus"></p>
+</section></div></div>
+
+<button class="settings-launch-button admin-tool-button"  type="button" data-settings-modal="settingsAutoPopup2"><span class="admin-tool-icon">!</span><span class="settings-button-text"><strong>سجل الأخطاء</strong><small>الأخطاء والتكرار وآخر حدوث</small></span></button>
+<div class="settings-popup hidden" id="settingsAutoPopup2"><div class="settings-popup-card"><div class="feature-head"><h2>سجل الأخطاء</h2><button type="button" data-close-settings-modal>×</button></div><section class="card settings-errors-card settings-errors-card-popup">
+  <div class="settings-section-head">
+    <div>
+      <p>يعرض أخطاء التطبيق المتكررة، عدد مرات حدوثها، عدد المستخدمين المتأثرين وآخر وقت حدثت فيه.</p>
+    </div>
+
+    <div class="settings-error-actions">
+      <select class="input compact-input" id="errorTypeFilter">
+        <option value="all">كل الأنواع</option>
+        <option value="rpc">RPC</option>
+        <option value="image_upload">رفع الصور</option>
+        <option value="message_send">إرسال الرسائل</option>
+        <option value="network">الشبكة</option>
+        <option value="timeout">Timeout</option>
+        <option value="other">أخرى</option>
+      </select>
+
+      <button
+        class="btn btn-outline"
+        id="refreshErrorLogs"
+        type="button"
+      >
+        تحديث الأخطاء
+      </button>
+    </div>
+  </div>
+
+  <div class="error-summary-grid">
+    <div class="mini-stat">
+      <span>أنواع الأخطاء</span>
+      <strong id="errorTypesCount">0</strong>
+    </div>
+
+    <div class="mini-stat">
+      <span>إجمالي مرات الحدوث</span>
+      <strong id="errorOccurrencesCount">0</strong>
+    </div>
+
+    <div class="mini-stat">
+      <span>المستخدمون المتأثرون</span>
+      <strong id="errorAffectedUsersCount">0</strong>
+    </div>
+
+    <div class="mini-stat">
+      <span>آخر خطأ</span>
+      <strong class="small-stat-text" id="errorLastOccurred">—</strong>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>النوع</th>
+          <th>العملية</th>
+          <th>عدد المرات</th>
+          <th>المتأثرون</th>
+          <th>آخر حدوث</th>
+          <th>آخر رسالة</th>
+        </tr>
+      </thead>
+      <tbody id="settingsErrorRows"></tbody>
+    </table>
+  </div>
+
+  <p class="status" id="settingsErrorStatus"></p>
+</section></div></div>
+
+  
+<section class="card admin-tools-card">
+  <h2>أدوات الإدارة</h2>
+  <div class="admin-tool-buttons settings-tools-grid">
+    <button type="button" class="admin-tool-button" data-feature="monitor"><span class="admin-tool-icon">◉</span><span class="settings-button-text"><strong>مركز المراقبة</strong><small>النشاط، الأخطاء والعمليات اليوم</small></span></button>
+    <button type="button" class="admin-tool-button" data-feature="suspicious"><span class="admin-tool-icon">!</span><span class="settings-button-text"><strong>إدارة الحسابات المشبوهة</strong><small>مراجعة الحسابات التي تحتاج تدخل</small></span></button>
+    <button type="button" class="admin-tool-button" data-feature="finance"><span class="admin-tool-icon">₫</span><span class="settings-button-text"><strong>المركز المالي</strong><small>الأرصدة، الإيرادات والحركات</small></span></button>
+    <button type="button" class="admin-tool-button" data-feature="notify"><span class="admin-tool-icon">●</span><span class="settings-button-text"><strong>إرسال إشعارات</strong><small>إشعار عام أو مخصص للمستخدمين</small></span></button>
+  </div>
+</section>
+
+</div>
+<div id="featureModal" class="feature-modal hidden">
+  <div class="feature-dialog">
+    <div class="feature-head"><h2 id="featureTitle">—</h2><button id="closeFeature" type="button">×</button></div>
+    <div id="featureBody"></div>
+    <p class="status" id="featureStatus"></p>
+  </div>
+</div>
+
+<section class="compact-grid">
+  <button class="settings-launch-button admin-tool-button"  type="button" data-settings-modal="settingsAutoPopup3"><span class="admin-tool-icon">₫</span><span class="settings-button-text"><strong>حساب التحويل</strong><small>بيانات حساب التحويل</small></span></button>
+<div class="settings-popup hidden" id="settingsAutoPopup3"><div class="settings-popup-card"><div class="feature-head"><h2>حساب التحويل</h2><button type="button" data-close-settings-modal>×</button></div><article class="card settings-form-card">
+    <div class="form-grid">
+      <label>اسم الحساب<input class="input" id="accountLabel"></label>
+      <label>رقم الحساب<input class="input" id="accountNumber"></label>
+      <label class="full-row">ملاحظة<textarea class="input" id="accountNote" rows="2"></textarea></label>
+      <label class="check-row"><input id="accountActive" type="checkbox"> الحساب فعال</label>
+    </div>
+    <button class="btn btn-primary" id="saveWalletSettings">حفظ</button>
+  </article></div></div>
+
+  <button class="settings-launch-button admin-tool-button"  type="button" data-settings-modal="settingsAutoPopup4"><span class="admin-tool-icon">▣</span><span class="settings-button-text"><strong>أسعار الإعلانات</strong><small>الأسعار وتفعيل شراء الإعلانات</small></span></button>
+<div class="settings-popup hidden" id="settingsAutoPopup4"><div class="settings-popup-card"><div class="feature-head"><h2>أسعار الإعلانات</h2><button type="button" data-close-settings-modal>×</button></div><article class="card settings-form-card">
+    <div class="form-grid">
+      <label>يوم<input class="input" id="ad1" type="number"></label>
+      <label>يومين<input class="input" id="ad2" type="number"></label>
+      <label>3 أيام<input class="input" id="ad3" type="number"></label>
+      <label>أسبوع<input class="input" id="ad7" type="number"></label>
+      <label>شهر<input class="input" id="ad30" type="number"></label>
+      <label class="check-row"><input id="adsActive" type="checkbox"> الشراء فعال</label>
+    </div>
+    <button class="btn btn-primary" id="saveAdPrices">حفظ الأسعار</button>
+  </article></div></div>
+</section>
+<p class="status" id="settingsStatus"></p>
+</main>
+</div>
+
+<div class="modal-backdrop hidden user-center-modal" id="userControlModal">
+  <div class="modal-card user-center-modal-card">
+    <div class="modal-header user-center-modal-header">
+      <div class="user-center-title-wrap">
+        <div class="user-avatar" id="ucAvatar">P</div>
+        <div>
+          <h2 id="ucFullName">المستخدم</h2>
+          <p id="ucUsername">@username</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="closeUserControlModal" type="button">×</button>
+    </div>
+
+    <div class="user-center-status-row">
+      <span class="status-pill" id="ucVerificationStatus">غير موثّق</span>
+      <span class="status-pill" id="ucBanStatus">غير محظور</span>
+      <span class="status-pill" id="ucWalletFreezeStatus">المحفظة فعالة</span>
+    </div>
+
+    <div class="user-center-stats">
+      <div class="mini-stat">
+        <span>الرصيد</span>
+        <strong id="ucBalance">0 د.ع</strong>
+      </div>
+      <div class="mini-stat">
+        <span>البلاغات عليه</span>
+        <strong id="ucReportsCount">0</strong>
+      </div>
+      <div class="mini-stat">
+        <span>المنشورات</span>
+        <strong id="ucPostsCount">0</strong>
+      </div>
+      <div class="mini-stat">
+        <span>التعليقات</span>
+        <strong id="ucCommentsCount">0</strong>
+      </div>
+    </div>
+
+    <div class="user-center-actions">
+      <button class="btn btn-outline" id="ucAdjustWalletBtn" type="button">تعديل الرصيد</button>
+      <button class="btn btn-outline" id="ucVerificationBtn" type="button">تفعيل التوثيق</button>
+      <button class="btn btn-outline" id="ucFreezeWalletBtn" type="button">تجميد المحفظة</button>
+      <button class="btn btn-danger" id="ucBanBtn" type="button">حظر الحساب</button>
+      <button class="btn btn-danger" id="ucRevokeSessionsBtn" type="button">إنهاء الجلسات</button>
+    </div>
+
+    <div class="user-center-grid">
+      <section class="user-center-panel">
+        <div class="panel-title-row">
+          <h3>الحركات المالية</h3>
+          <span id="ucTransactionsCount">0</span>
+        </div>
+        <div class="compact-list" id="ucTransactionsList">
+          <div class="compact-empty">لا توجد حركات</div>
+        </div>
+      </section>
+
+      <section class="user-center-panel">
+        <div class="panel-title-row">
+          <h3>طلبات الرصيد</h3>
+          <span id="ucTopupsCount">0</span>
+        </div>
+        <div class="compact-list" id="ucTopupsList">
+          <div class="compact-empty">لا توجد طلبات</div>
+        </div>
+      </section>
+
+      <section class="user-center-panel">
+        <div class="panel-title-row">
+          <h3>البلاغات عليه</h3>
+          <span id="ucReportsListCount">0</span>
+        </div>
+        <div class="compact-list" id="ucReportsList">
+          <div class="compact-empty">لا توجد بلاغات</div>
+        </div>
+      </section>
+
+      <section class="user-center-panel">
+        <div class="panel-title-row">
+          <h3>آخر النشاطات</h3>
+          <span id="ucActivitiesCount">0</span>
+        </div>
+        <div class="compact-list" id="ucActivitiesList">
+          <div class="compact-empty">لا توجد نشاطات</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="user-center-footer">
+      <span id="ucUserId"></span>
+      <button class="btn btn-outline" id="ucCopyUserId" type="button">نسخ User ID</button>
+    </div>
+
+    <p class="status" id="userControlModalStatus"></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/admin-core.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/settings-features.js"></script>
+</body>
+</html>

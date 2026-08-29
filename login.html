@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>تسجيل الدخول - Postly Admin</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card">
+    <h1>Postly Admin</h1>
+    <p>تسجيل الدخول إلى لوحة التحكم</p>
+    <input class="input" id="email" type="email" placeholder="البريد الإلكتروني">
+    <input class="input" id="password" type="password" placeholder="كلمة المرور">
+    <button class="btn btn-primary" id="loginBtn">تسجيل الدخول</button>
+    <p class="status" id="loginStatus"></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/login-page.js"></script>
+</body>
+</html>

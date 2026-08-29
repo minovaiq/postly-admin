@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>المحفظة - Postly Admin</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="protected-page">
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">Postly Admin</div><div class="admin-mini"><span id="adminEmail"></span><small id="adminRole"></small></div>
+  <nav>
+    <a href="dashboard.html">الرئيسية</a>
+    <a href="users.html">المستخدمون</a>
+    <a href="wallets.html">المحفظة</a>
+    <a href="topup-requests.html">طلبات الرصيد</a>
+    <a href="transactions.html">الحركات المالية</a>
+    <a href="verification.html">التوثيق</a>
+    <a href="ads.html">الإعلانات</a>
+    <a href="posts.html">المنشورات</a>
+    <a href="comments.html">التعليقات</a>
+    <a href="reports.html">البلاغات</a>
+    <a href="global-chat.html">الدردشة العامة</a>
+    <a href="week-stars.html">نجوم الأسبوع</a>
+    <a href="support.html">الدعم</a>
+    <a href="settings.html">الإعدادات</a>
+  </nav>
+</aside>
+<main class="content">
+  <header class="topbar">
+    <h1>المحفظة</h1>
+    <div class="topbar-actions">
+      <button class="btn btn-outline" id="refreshBtn">تحديث</button>
+      <button class="btn btn-primary" id="logoutBtn">تسجيل الخروج</button>
+    </div>
+  </header>
+  <section class="card">
+  <div class="toolbar">
+    <input class="input" id="walletSearch" placeholder="بحث بالاسم أو اليوزر">
+    <span class="status" id="walletStatus"></span>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>الاسم</th><th>اليوزر</th><th>الرصيد</th><th>آخر تحديث</th><th>الإجراء</th></tr></thead>
+    <tbody id="walletsBody"></tbody>
+  </table></div>
+</section>
+</main>
+</div>
+<div class="modal-backdrop hidden" id="transferModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h2>تحويل رصيد</h2>
+        <p id="transferFromLabel">—</p>
+      </div>
+      <button class="icon-btn" id="closeTransferModal" type="button">×</button>
+    </div>
+
+    <div class="form-grid">
+      <label class="full-row">
+        المستخدم المستلم
+        <input
+          class="input"
+          id="transferReceiver"
+          placeholder="@username"
+          autocomplete="off"
+        >
+      </label>
+
+      <label class="full-row">
+        المبلغ
+        <input
+          class="input"
+          id="transferAmount"
+          type="number"
+          min="1"
+          step="1"
+          placeholder="مثال: 25000"
+        >
+      </label>
+
+      <label class="full-row">
+        ملاحظة الإدارة
+        <input
+          class="input"
+          id="transferNote"
+          placeholder="تحويل رصيد بين مستخدمين"
+        >
+      </label>
+    </div>
+
+    <div class="transfer-summary">
+      <span>رصيد المرسل</span>
+      <strong id="transferSenderBalance">0 د.ع</strong>
+    </div>
+
+    <p class="status" id="transferStatus"></p>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="cancelTransfer" type="button">إلغاء</button>
+      <button class="btn btn-primary" id="confirmTransfer" type="button">تأكيد التحويل</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/admin-core.js"></script>
+<script src="js/wallets.js"></script>
+</body>
+</html>
