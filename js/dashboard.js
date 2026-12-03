@@ -85,7 +85,38 @@ document.addEventListener("DOMContentLoaded", () => {
       const d=await recent("profiles",profileColumns,q=>verified?q.eq("is_verified",true):q);
       return {summary:"إجمالي الحسابات: "+fmt(d.total),total:d.total,headers:["المستخدم","الاسم","التسجيل"],rows:d.rows.map(p=>[username(p,p.id),p.full_name||"—",date(p.created_at)])};
     }
+    let presencePromise, storyPromise;
+    function presenceStats() {
+      if (!presencePromise) presencePromise=A.rpc("admin_get_presence_stats").then(d=>Array.isArray(d)?d[0]:d).finally(()=>{presencePromise=null;});
+      return presencePromise;
+    }
+    function storyStats() {
+      if (!storyPromise) storyPromise=A.rpc("admin_get_story_dashboard_data").finally(()=>{storyPromise=null;});
+      return storyPromise;
+    }
+    async function presenceDetails(online) {
+      const {data,error,count:total}=await A.db.rpc(online?"admin_get_online_users":"admin_get_active_24h_users",{}, {count:"exact"}).range(0,99);
+      if(error)throw error;
+      const rows=data||[], n=total??rows.length;
+      return {summary:"عدد المستخدمين: "+fmt(n),total:n,headers:["المستخدم","الاسم","آخر ظهور"],rows:rows.map(p=>[username(p,p.user_id),p.full_name||"—",date(p.last_seen)])};
+    }
     const details={
+      onlineNowCount:{title:"المتصلون الآن",note:"المستخدمون الذين سجلوا نشاطاً خلال آخر دقيقتين.",get:()=>presenceDetails(true)},
+      active24hCount:{title:"المتصلون آخر 24 ساعة",note:"المستخدمون الذين سجلوا نشاطاً خلال آخر 24 ساعة، وليس تسجيل الدخول فقط.",get:()=>presenceDetails(false)},
+      weekStarsCount:{title:"نجوم الأسبوع",note:"الترتيب بحسب عدد المنشورات، وفق قائمة نجوم الأسبوع الموجودة في التطبيق.",link:"week-stars.html",get:async()=>{
+        const d=await recent("week_stars_v2","user_id,full_name,username,posts_count,is_verified",q=>q,"posts_count");
+        return {summary:"نجوم الأسبوع: "+fmt(d.total),total:d.total,headers:["الترتيب","المستخدم","المنشورات"],rows:d.rows.map((p,i)=>[i+1,username(p,p.user_id)+(p.is_verified?" ✓":""),fmt(p.posts_count)])};
+      }},
+      allPostsCount:{title:"إجمالي المنشورات",note:"جميع المنشورات غير المحذوفة، منذ إطلاق التطبيق.",link:"posts.html",get:async()=>{
+        const d=await recent("posts","id,author_id,content,created_at",q=>q.or("is_deleted.is.null,is_deleted.eq.false"));
+        const name=await named(d.rows,"author_id");
+        return {summary:"إجمالي المنشورات: "+fmt(d.total),total:d.total,headers:["الناشر","المنشور","التاريخ"],rows:d.rows.map(r=>[name(r),r.content||"—",date(r.created_at)])};
+      }},
+      storiesCount:{title:"الستوريات",note:"إجمالي القصص الموجودة في قاعدة البيانات، مع حالة النشر والمشاهدات والإعجابات. القصص المحذوفة نهائياً لا تدخل في العدد.",get:async()=>{
+        const d=await storyStats();
+        return {summary:"الإجمالي: "+fmt(d.total)+" | النشطة: "+fmt(d.active)+" | المنتهية: "+fmt(d.expired)+" | اليوم: "+fmt(d.today),total:Number(d.total),headers:["الناشر / الوقت","الحالة","المشاهدات","الإعجابات"],rows:(d.rows||[]).map(r=>[(r.username?"@"+r.username:"—")+" — "+date(r.created_at),r.active?"نشطة":"منتهية",fmt(r.views),fmt(r.likes)])};
+      }},
+
       usersCount:{title:"المستخدمون",note:"أحدث الحسابات المسجلة.",link:"users.html",get:()=>people()},
       verifiedCount:{title:"المستخدمون الموثقون",note:"الحسابات التي تحمل علامة التوثيق.",link:"verification.html",get:()=>people(true)},
       pendingTopupsCount:{title:"طلبات الرصيد المعلقة",note:"طلبات الشحن بانتظار المراجعة.",link:"topup-requests.html",get:async()=>{
@@ -116,11 +147,23 @@ document.addEventListener("DOMContentLoaded", () => {
         return {summary:"إجمالي الحسابات: "+fmt(d.total)+" | الإصدار المرصود: "+fmt(d.known),headers:["الإصدار","المستخدمون","النسبة"],rows:d.rows};
       }}
     };
-    // All statistics use the same native button and one shared modal.
-    const versionCard=document.createElement("article");
-    versionCard.className="stat-card";
-    versionCard.innerHTML='<span>إصدارات التطبيق</span><strong id="versionKnownCount">—</strong>';
-    document.querySelector(".dashboard-grid").append(versionCard);
+    // Add missing cards without replacing any existing dashboard cards.
+    for(const [id,label] of [
+      ["onlineNowCount","المتصلون الآن"],
+      ["active24hCount","المتصلون آخر 24 ساعة"],
+      ["weekStarsCount","نجوم الأسبوع"],
+      ["allPostsCount","إجمالي المنشورات"],
+      ["storiesCount","الستوريات"],
+      ["versionKnownCount","إصدارات التطبيق"]
+    ]){
+      if(document.getElementById(id))continue;
+      const card=document.createElement("article");
+      card.className="stat-card";
+      const span=document.createElement("span");span.textContent=label;
+      const value=document.createElement("strong");value.id=id;value.textContent="—";
+      card.append(span,value);
+      document.querySelector(".dashboard-grid").append(card);
+    }
     const style=document.createElement("style");
     style.textContent=`
       .dashboard-grid .stat-card.stat-button{font:inherit;text-align:right;cursor:pointer;width:100%;color:inherit;min-width:0;align-items:stretch;transition:border-color .15s,background .15s}
@@ -206,6 +249,11 @@ document.addEventListener("DOMContentLoaded", () => {
         baghdad.setUTCHours(0, 0, 0, 0);
         const today = new Date(baghdad.getTime() - 3 * 60 * 60 * 1000);
         const tasks = {
+          onlineNowCount: async () => {const d=await presenceStats(); if(!d)throw Error("Presence data unavailable"); return fmt(d.online_now);},
+          active24hCount: async () => {const d=await presenceStats(); if(!d)throw Error("Presence data unavailable"); return fmt(d.active_24h);},
+          weekStarsCount: () => count("week_stars_v2"),
+          allPostsCount: () => count("posts",q=>q.or("is_deleted.is.null,is_deleted.eq.false")),
+          storiesCount: async () => {const d=await storyStats(); if(!d)throw Error("Story data unavailable"); return fmt(d.total);},
           usersCount: () => count("profiles"),
           verifiedCount: () => count("profiles", q => q.eq("is_verified", true)),
           pendingTopupsCount: () => count("wallet_topup_requests", q => q.eq("status", "pending")),
