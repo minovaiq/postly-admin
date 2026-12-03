@@ -13,91 +13,187 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
-    // Version observations are reported only when the Android app logs an error.
-    // Do not present these as verified installed versions or live presence.
-    const versionCard = document.createElement("button");
-    versionCard.type = "button";
-    versionCard.className = "stat-card";
-    versionCard.style.cssText = "font:inherit;text-align:right;cursor:pointer;width:100%;color:inherit";
-    versionCard.innerHTML = '<span>إصدارات التطبيق</span><strong id="versionKnownCount">—</strong><small style="color:var(--muted);display:block">اضغط لعرض توزيع المستخدمين</small>';
-    const dialog = document.createElement("dialog");
-    dialog.setAttribute("aria-labelledby", "versionDialogTitle");
-    dialog.dir = "rtl";
-    dialog.style.cssText = "width:min(480px,calc(100% - 24px));max-height:85vh;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:16px;color:var(--text);background:var(--surface);font:inherit";
-    dialog.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 id="versionDialogTitle" style="margin:0;font-size:17px">المستخدمون حسب إصدار التطبيق</h2><button type="button" class="btn btn-outline" id="closeVersionDialog">إغلاق</button></div><p style="color:var(--muted);font-size:12px">آخر إصدار مرصود لكل حساب من سجلات أخطاء التطبيق، وليس الإصدار المثبت حالياً بالضرورة. الحسابات التي لم تبلغ عن إصدار تظهر ضمن غير معروف.</p><p id="versionStatus" role="status"></p><table style="width:100%;border-collapse:collapse;text-align:right"><thead><tr><th>الإصدار</th><th>المستخدمون</th><th>النسبة</th></tr></thead><tbody id="versionRows"></tbody></table><p id="versionUpdated" style="font-size:11px;color:var(--muted)"></p><button type="button" class="btn btn-outline" id="refreshVersions">تحديث الإحصائية</button>';
-    document.querySelector(".dashboard-grid")?.append(versionCard);
-    document.body.append(dialog);
-    versionCard.addEventListener("click", () => { if (!dialog.open) dialog.showModal(); loadVersions(); });
-    dialog.querySelector("#closeVersionDialog").addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } });
-    dialog.querySelector("#refreshVersions").addEventListener("click", loadVersions);
-    let versionsLoading = false;
+
+    const A = window.postlyAdmin;
+    const fmt = n => Number(n || 0).toLocaleString("en-US");
+    const money = n => A.money(n) + " د.ع";
+    const date = v => v ? new Date(v).toLocaleString("ar-IQ", {timeZone:"Asia/Baghdad"}) : "—";
+    const todayStart = () => {
+      const d = new Date(Date.now() + 10800000);
+      d.setUTCHours(0,0,0,0);
+      return new Date(d.getTime() - 10800000).toISOString();
+    };
     async function allRows(table, columns, orderColumn, configure = q => q) {
       const result = [];
       for (let start = 0; ; start += 500) {
-        const q = window.postlyAdmin.db.from(table).select(columns).order(orderColumn, { ascending: true });
-        const { data, error } = await configure(q).range(start, start + 499);
+        const q = A.db.from(table).select(columns).order(orderColumn,{ascending:true});
+        const {data,error} = await configure(q).range(start,start+499);
         if (error) throw error;
         result.push(...(data || []));
         if (!data || data.length < 500) return result;
       }
     }
-    async function loadVersions() {
-      if (versionsLoading) return;
-      versionsLoading = true;
-      const status = dialog.querySelector("#versionStatus");
-      const tbody = dialog.querySelector("#versionRows");
-      const updated = dialog.querySelector("#versionUpdated");
-      const summary = versionCard.querySelector("strong");
-      const refresh = dialog.querySelector("#refreshVersions");
-      refresh.disabled = true;
-      status.textContent = "جاري تحميل الإصدارات...";
-      try {
-        const [profiles, logs] = await Promise.all([
-          allRows("profiles", "id", "id"),
-          allRows("app_error_logs", "id,user_id,app_version,created_at", "id", q => q.not("app_version", "is", null).not("user_id", "is", null))
-        ]);
-        const ids = new Set(profiles.map(p => p.id));
-        const latest = new Map();
-        for (const log of logs) {
-          const version = String(log.app_version ?? "").trim();
-          if (!version || !ids.has(log.user_id)) continue;
-          const previous = latest.get(log.user_id);
-          const timestamp = Date.parse(log.created_at) || 0;
-          if (!previous || timestamp > previous.timestamp || (timestamp === previous.timestamp && log.id > previous.id)) {
-            latest.set(log.user_id, { version, timestamp, id: log.id });
-          }
-        }
-        const grouped = new Map();
-        for (const row of latest.values()) grouped.set(row.version, (grouped.get(row.version) || 0) + 1);
-        const rows = [...grouped].sort((a,b) => b[0].localeCompare(a[0], "en", {numeric:true}));
-        rows.push(["غير معروف", ids.size - latest.size]);
-        const fmt = n => n.toLocaleString("en-US");
-        tbody.replaceChildren();
-        for (const [version, count] of rows) {
-          const tr = document.createElement("tr");
-          for (const value of [version, fmt(count), (ids.size ? (count / ids.size * 100).toFixed(1) : "0.0") + "%"]) {
-            const td = document.createElement("td");
-            td.textContent = value;
-            td.style.cssText = "padding:9px 4px;border-bottom:1px solid var(--border);overflow-wrap:anywhere";
-            tr.append(td);
-          }
-          tbody.append(tr);
-        }
-        summary.textContent = fmt(latest.size) + " / " + fmt(ids.size);
-        status.textContent = "إجمالي الحسابات: " + fmt(ids.size) + " | الإصدار المرصود: " + fmt(latest.size);
-        updated.textContent = "آخر تحديث: " + new Date().toLocaleString("ar-IQ", {timeZone:"Asia/Baghdad"});
-      } catch (error) {
-        console.error("Version stats:", error);
-        tbody.replaceChildren();
-        summary.textContent = "—";
-        status.textContent = "تعذر تحميل إحصائية الإصدارات. حاول مجدداً.";
-        updated.textContent = "";
-      } finally {
-        versionsLoading = false;
-        refresh.disabled = false;
+    async function versionData() {
+      const [profiles,logs] = await Promise.all([
+        allRows("profiles","id","id"),
+        allRows("app_error_logs","id,user_id,app_version,created_at","id",q=>q.not("app_version","is",null).not("user_id","is",null))
+      ]);
+      const ids = new Set(profiles.map(p=>p.id));
+      const latest = new Map();
+      for (const log of logs) {
+        const version = String(log.app_version ?? "").trim();
+        if (!version || !ids.has(log.user_id)) continue;
+        const prev = latest.get(log.user_id);
+        const timestamp = Date.parse(log.created_at) || 0;
+        if (!prev || timestamp > prev.timestamp || (timestamp === prev.timestamp && log.id > prev.id)) latest.set(log.user_id,{version,timestamp,id:log.id});
       }
+      const grouped = new Map();
+      for (const row of latest.values()) grouped.set(row.version,(grouped.get(row.version)||0)+1);
+      const rows = [...grouped].sort((a,b)=>b[0].localeCompare(a[0],"en",{numeric:true}));
+      rows.push(["غير معروف",ids.size-latest.size]);
+      return {known:latest.size,total:ids.size,rows:rows.map(([v,n])=>[v,fmt(n),(ids.size?n/ids.size*100:0).toFixed(1)+"%"])};
     }
+    let versionPromise;
+    function fetchVersions() {
+      if (!versionPromise) versionPromise = versionData().finally(()=>{versionPromise=null;});
+      return versionPromise;
+    }
+    async function loadVersions() {
+      const el = document.getElementById("versionKnownCount");
+      try { const d=await fetchVersions(); el.textContent=fmt(d.known)+" / "+fmt(d.total); }
+      catch(e) { console.error("Version stats",e); el.textContent="—"; }
+    }
+
+    async function recent(table,columns,filter=q=>q,order="created_at",ascending=false) {
+      const {data,error,count:total}=await filter(A.db.from(table).select(columns,{count:"exact"}))
+        .order(order,{ascending}).limit(100);
+      if(error) throw error;
+      return {rows:data||[],total:total??(data||[]).length};
+    }
+    function username(p,id) { return p?.username ? "@"+p.username : (p?.full_name || (id ? id.slice(0,8)+"…" : "—")); }
+    async function named(rows,key) {
+      const ids=[...new Set(rows.map(r=>r[key]).filter(Boolean))];
+      const map=new Map();
+      for(let i=0;i<ids.length;i+=50) {
+        const result=await A.profilesMap(ids.slice(i,i+50));
+        for(const [id,p] of result) map.set(id,p);
+      }
+      return r=>username(map.get(r[key]),r[key]);
+    }
+    const profileColumns="id,username,full_name,is_verified,created_at";
+    async function people(verified=false) {
+      const d=await recent("profiles",profileColumns,q=>verified?q.eq("is_verified",true):q);
+      return {summary:"إجمالي الحسابات: "+fmt(d.total),total:d.total,headers:["المستخدم","الاسم","التسجيل"],rows:d.rows.map(p=>[username(p,p.id),p.full_name||"—",date(p.created_at)])};
+    }
+    const details={
+      usersCount:{title:"المستخدمون",note:"أحدث الحسابات المسجلة.",link:"users.html",get:()=>people()},
+      verifiedCount:{title:"المستخدمون الموثقون",note:"الحسابات التي تحمل علامة التوثيق.",link:"verification.html",get:()=>people(true)},
+      pendingTopupsCount:{title:"طلبات الرصيد المعلقة",note:"طلبات الشحن بانتظار المراجعة.",link:"topup-requests.html",get:async()=>{
+        const d=await recent("wallet_topup_requests","id,user_id,requested_amount,created_at",q=>q.eq("status","pending"));
+        const name=await named(d.rows,"user_id");
+        return {summary:"الطلبات المعلقة: "+fmt(d.total),total:d.total,headers:["المستخدم","المبلغ","التاريخ"],rows:d.rows.map(r=>[name(r),money(r.requested_amount),date(r.created_at)])};
+      }},
+      activeAdsCount:{title:"الإعلانات الفعالة",note:"إعلانات المحفظة المفعلة وفق نفس شرط الإحصائية.",link:"ads.html",get:async()=>{
+        const d=await recent("wallet_feed_ads","id,username_snapshot,ad_text,ends_at,created_at",q=>q.eq("is_active",true));
+        return {summary:"الإعلانات الفعالة: "+fmt(d.total),total:d.total,headers:["المعلن","الإعلان","الانتهاء"],rows:d.rows.map(r=>[r.username_snapshot||"—",r.ad_text||"—",date(r.ends_at)])};
+      }},
+      openReportsCount:{title:"البلاغات الجديدة",note:"البلاغات المفتوحة بانتظار المراجعة.",link:"reports.html",get:async()=>{
+        const d=await recent("support_reports","id,reporter_username,reported_username,reason,created_at",q=>q.eq("status","open"));
+        return {summary:"البلاغات المفتوحة: "+fmt(d.total),total:d.total,headers:["المبلّغ","الحساب المبلّغ عنه","السبب","التاريخ"],rows:d.rows.map(r=>[r.reporter_username||"—",r.reported_username||"—",r.reason||"—",date(r.created_at)])};
+      }},
+      postsCount:{title:"منشورات اليوم",note:"من بداية اليوم بتوقيت بغداد، بنفس شرط مربع الإحصائية.",link:"posts.html",get:async()=>{
+        const d=await recent("posts","id,author_id,content,created_at,is_deleted",q=>q.gte("created_at",todayStart()));
+        const name=await named(d.rows,"author_id");
+        return {summary:"منشورات اليوم: "+fmt(d.total),total:d.total,headers:["الناشر","المنشور","التاريخ"],rows:d.rows.map(r=>[name(r),(r.is_deleted?"[محذوف] ":"")+(r.content||"—"),date(r.created_at)])};
+      }},
+      totalWalletBalance:{title:"إجمالي رصيد المحفظة",note:"أرصدة المستخدمين مرتبة من الأعلى إلى الأقل.",link:"wallets.html",get:async()=>{
+        const [all,d]=await Promise.all([allRows("wallet_accounts","balance","user_id"),recent("wallet_accounts","user_id,balance,updated_at",q=>q,"balance")]);
+        const name=await named(d.rows,"user_id");
+        return {summary:"إجمالي الرصيد: "+money(all.reduce((s,r)=>s+Number(r.balance||0),0)),total:d.total,headers:["المستخدم","الرصيد","آخر تحديث"],rows:d.rows.map(r=>[name(r),money(r.balance),date(r.updated_at)])};
+      }},
+      versionKnownCount:{title:"المستخدمون حسب إصدار التطبيق",note:"آخر إصدار مرصود من سجلات الأخطاء، وليس بالضرورة الإصدار المثبت حالياً. الحسابات دون إصدار مرصود تظهر ضمن غير معروف.",get:async()=>{
+        const d=await fetchVersions();
+        return {summary:"إجمالي الحسابات: "+fmt(d.total)+" | الإصدار المرصود: "+fmt(d.known),headers:["الإصدار","المستخدمون","النسبة"],rows:d.rows};
+      }}
+    };
+    // All statistics use the same native button and one shared modal.
+    const versionCard=document.createElement("article");
+    versionCard.className="stat-card";
+    versionCard.innerHTML='<span>إصدارات التطبيق</span><strong id="versionKnownCount">—</strong>';
+    document.querySelector(".dashboard-grid").append(versionCard);
+    const style=document.createElement("style");
+    style.textContent=`
+      .dashboard-grid .stat-card.stat-button{font:inherit;text-align:right;cursor:pointer;width:100%;color:inherit;min-width:0;align-items:stretch;transition:border-color .15s,background .15s}
+      .dashboard-grid .stat-button:hover{border-color:var(--red);background:#fffafa}
+      .dashboard-grid .stat-button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+      .dashboard-grid .stat-button small{font-size:10px;color:var(--muted);font-weight:400;margin-top:auto}
+      .dashboard-stat-dialog{width:min(480px,calc(100% - 24px));height:min(480px,85vh);max-height:85vh;max-width:calc(100% - 24px);border:1px solid var(--border);border-radius:12px;padding:16px;color:var(--text);background:var(--surface);font:inherit;overflow:hidden}
+      .dashboard-stat-dialog::backdrop{background:#0007}
+      .dashboard-stat-dialog[open]{display:flex;flex-direction:column;gap:9px}
+      .dashboard-stat-dialog .ds-head,.dashboard-stat-dialog .ds-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      .dashboard-stat-dialog h2{margin:0;font-size:17px}
+      .dashboard-stat-dialog p{margin:0}
+      .dashboard-stat-dialog .ds-note,.dashboard-stat-dialog .ds-updated{font-size:11px;color:var(--muted)}
+      .dashboard-stat-dialog .ds-scroll{flex:1;min-height:0;overflow:auto}
+      .dashboard-stat-dialog table{width:100%;border-collapse:collapse;text-align:right;table-layout:fixed}
+      .dashboard-stat-dialog th,.dashboard-stat-dialog td{padding:8px 4px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:top;font-size:12px}
+      .dashboard-stat-dialog th{position:sticky;top:0;background:var(--surface)}
+    `;
+    document.head.append(style);
+    const dialog=document.createElement("dialog");
+    dialog.className="dashboard-stat-dialog";
+    dialog.dir="rtl";
+    dialog.setAttribute("aria-labelledby","dashboardStatTitle");
+    dialog.innerHTML='<div class="ds-head"><h2 id="dashboardStatTitle"></h2><button type="button" class="btn btn-outline" data-close>إغلاق</button></div><p class="ds-note"></p><p class="ds-status" role="status"></p><div class="ds-scroll"><table><thead></thead><tbody></tbody></table></div><p class="ds-updated"></p><div class="ds-footer"><button type="button" class="btn btn-outline" data-refresh>تحديث الإحصائية</button><a class="btn btn-outline" data-link hidden>عرض الكل</a></div>';
+    document.body.append(dialog);
+    const $=s=>dialog.querySelector(s);
+    let selected=null,request=0;
+    function row(parent,values,tag="td") {
+      const tr=document.createElement("tr");
+      for(const value of values){const cell=document.createElement(tag);cell.textContent=String(value??"—");tr.append(cell);}
+      parent.append(tr);
+    }
+    async function showDetails(id) {
+      const config=details[id];
+      if(!config)return;
+      selected=id;
+      const current=++request;
+      $("#dashboardStatTitle").textContent=config.title;
+      $(".ds-note").textContent=config.note;
+      $(".ds-status").textContent="جاري تحميل التفاصيل...";
+      $(".ds-updated").textContent="";
+      $("thead").replaceChildren();$("tbody").replaceChildren();
+      $("[data-refresh]").disabled=true;
+      const link=$("[data-link]");
+      link.hidden=!config.link;link.style.display=config.link?"":"none";
+      if(config.link)link.href=config.link;else link.removeAttribute("href");
+      if(!dialog.open)dialog.showModal();
+      try{
+        const d=await config.get();
+        if(current!==request||!dialog.open)return;
+        $(".ds-status").textContent=d.summary;
+        row($("thead"),d.headers,"th");
+        for(const values of d.rows)row($("tbody"),values);
+        if(!d.rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=d.headers.length;td.textContent="لا توجد سجلات";tr.append(td);$("tbody").append(tr);}
+        $(".ds-updated").textContent=(d.total>d.rows.length?"عرض "+fmt(d.rows.length)+" من "+fmt(d.total)+" | ":"")+"آخر تحديث: "+date(new Date());
+      }catch(e){if(current===request){console.error("Dashboard details",id,e);$(".ds-status").textContent="تعذر تحميل التفاصيل. حاول مجدداً.";}}
+      finally{if(current===request)$("[data-refresh]").disabled=false;}
+    }
+    for(const id of Object.keys(details)){
+      const value=document.getElementById(id),card=value?.closest(".stat-card");
+      if(!card)continue;
+      const button=document.createElement("button");
+      button.type="button";button.className="stat-card stat-button";
+      button.setAttribute("aria-haspopup","dialog");
+      while(card.firstChild)button.append(card.firstChild);
+      const hint=document.createElement("small");hint.textContent="عرض التفاصيل";button.append(hint);
+      card.replaceWith(button);
+      button.addEventListener("click",()=>showDetails(id));
+    }
+    $("[data-close]").addEventListener("click",()=>dialog.close());
+    $("[data-refresh]").addEventListener("click",()=>{if(selected)showDetails(selected);});
+    dialog.addEventListener("close",()=>{request++;selected=null;});
+    dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 
     let statsLoading = false;
     async function load() {
