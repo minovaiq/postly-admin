@@ -99,54 +99,49 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    let statsLoading = false;
     async function load() {
+      if (statsLoading) return;
+      statsLoading = true;
       const A = window.postlyAdmin;
       A.status("dashStatus", "جاري تحميل البيانات...");
-
       try {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const [
-          users,
-          verified,
-          pendingTopups,
-          activeAds,
-          reports,
-          postsToday,
-          totalWallet
-        ] = await Promise.all([
-          count("profiles"),
-          count("profiles", q => q.eq("is_verified", true)),
-          count("wallet_topup_requests", q => q.eq("status", "pending")),
-          count("wallet_feed_ads", q => q.eq("is_active", true)),
-          count("support_reports", q => q.eq("status", "open")),
-          count("posts", q => q.gte("created_at", today.toISOString())),
-          A.db.from("wallet_accounts").select("balance")
-        ]);
-
-        const totalBalance = (totalWallet.data || [])
-          .reduce((sum, row) => sum + Number(row.balance || 0), 0);
-
-        const values = {
-          usersCount: users,
-          verifiedCount: verified,
-          pendingTopupsCount: pendingTopups,
-          activeAdsCount: activeAds,
-          openReportsCount: reports,
-          postsCount: postsToday,
-          totalWalletBalance: A.money(totalBalance) + " د.ع"
+        const baghdad = new Date(Date.now() + 3 * 60 * 60 * 1000);
+        baghdad.setUTCHours(0, 0, 0, 0);
+        const today = new Date(baghdad.getTime() - 3 * 60 * 60 * 1000);
+        const tasks = {
+          usersCount: () => count("profiles"),
+          verifiedCount: () => count("profiles", q => q.eq("is_verified", true)),
+          pendingTopupsCount: () => count("wallet_topup_requests", q => q.eq("status", "pending")),
+          activeAdsCount: () => count("wallet_feed_ads", q => q.eq("is_active", true)),
+          openReportsCount: () => count("support_reports", q => q.eq("status", "open")),
+          postsCount: () => count("posts", q => q.gte("created_at", today.toISOString())),
+          totalWalletBalance: async () => {
+            const rows = await allRows("wallet_accounts", "balance", "user_id");
+            return A.money(rows.reduce((sum, row) => sum + Number(row.balance || 0), 0)) + " د.ع";
+          }
         };
-
-        for (const [id, value] of Object.entries(values)) {
+        const entries = Object.entries(tasks);
+        const results = await Promise.allSettled(entries.map(async ([id, task]) => {
+          const value = await task();
           const el = document.getElementById(id);
           if (el) el.textContent = value;
-        }
-
-        A.status("dashStatus", "");
-      } catch (e) {
-        console.error(e);
-        A.status("dashStatus", "تعذر تحميل بعض الإحصائيات", true);
+        }));
+        const failures = [];
+        results.forEach((result, index) => {
+          const id = entries[index][0];
+          const el = document.getElementById(id);
+          if (result.status === "rejected") {
+            console.error(id, result.reason);
+            if (el) { el.textContent = "—"; el.title = "تعذر تحميل الإحصائية"; }
+            failures.push(el?.closest(".stat-card")?.querySelector("span")?.textContent || id);
+          } else if (el) {
+            el.removeAttribute("title");
+          }
+        });
+        A.status("dashStatus", failures.length ? "تعذر تحميل: " + failures.join("، ") : "", failures.length > 0);
+      } finally {
+        statsLoading = false;
       }
     }
 
